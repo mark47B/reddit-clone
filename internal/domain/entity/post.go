@@ -1,0 +1,44 @@
+package entity
+
+import "time"
+
+type Category = string
+
+type PostAuthor struct {
+	ID       string `json:"id"`
+	Username string `json:"username"`
+}
+
+type PostVote struct {
+	UserID string `json:"user"`
+	Vote   int    `json:"vote"`
+}
+
+type CommentAuthor struct {
+	ID       string `json:"id"`
+	Username string `json:"username"`
+}
+
+type PostComment struct {
+	CommentID string        `json:"id"`
+	Author    CommentAuthor `json:"author"`
+	Body      string        `json:"body"`
+	Created   time.Time     `json:"created"`
+}
+
+type PostType = string
+
+type Post struct {
+	ID               string      `json:"id"`
+	Title            string      `json:"title"`
+	URL              string      `json:"url"`
+	Author           PostAuthor  `json:"author"`
+	Category         Category    `json:"category"`
+	Votes            []PostVote  `json:"votes"`
+	Comments         PostComment `json:"comments"`
+	Created          time.Time   `json:"created"`
+	Views            int         `json:"views"`
+	Type             PostType    `json:"type"`
+	Text             string      `json:"text"`
+	UpvotePercentage int         `json:"upvotePercentage"`
+}
