@@ -20,7 +20,7 @@ func StartRESTServer(ctx context.Context) error {
 		return fmt.Errorf("using default HTTP config: %v", err)
 	}
 
-	router := NewRouter()
+	router := NewRouter(cfg)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr(),

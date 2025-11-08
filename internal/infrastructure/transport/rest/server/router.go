@@ -5,10 +5,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/mark47B/reddit-clone/internal/configs"
 	"github.com/mark47B/reddit-clone/internal/infrastructure/transport/rest/handler"
 )
 
-func NewRouter() http.Handler {
+func NewRouter(cfg *configs.HTTPConfig) http.Handler {
 	r := chi.NewRouter()
 
 	// ----- Middleware -----
@@ -19,7 +20,10 @@ func NewRouter() http.Handler {
 	healthHandler := handler.NewHealthHandler()
 	r.Get("/health", healthHandler.HealthCheckHandler)
 
-	// ----- SSR -----
-	// staticHandler := rest.NewStaticHandler(cfg)
+	// ----- SPA -----
+	staticHandler := handler.NewStaticHandler(cfg.StaticDir)
+	r.HandleFunc("/", staticHandler.FileServerHTML)
+	r.Handle("/static/*", http.StripPrefix("/static/", staticHandler.StaticHTTPHandler))
+
 	return r
 }
