@@ -1,11 +1,11 @@
-package reddit
+package server
 
 import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
-	"github.com/mark47B/reddit-clone/internal/infrastructure/transport/rest"
+	"github.com/mark47B/reddit-clone/internal/infrastructure/transport/rest/handler"
 )
 
 func NewRouter() http.Handler {
@@ -16,7 +16,7 @@ func NewRouter() http.Handler {
 	// r.Use(middleware.Auth)
 
 	// ----- API -----
-	healthHandler := rest.NewHealthHandler()
+	healthHandler := handler.NewHealthHandler()
 	r.Get("/health", healthHandler.HealthCheckHandler)
 
 	// ----- SSR -----
