@@ -15,6 +15,7 @@ type HTTPConfig struct {
 	WriteTimeout    time.Duration `yaml:"write_timeout"`
 	IdleTimeout     time.Duration `yaml:"idle_timeout"`
 	ShutdownTimeout time.Duration `yaml:"shutdown_timeout"`
+	StaticDir       string        `yaml:"static_dir"`
 }
 
 func LoadHTTPConfig(path string) (*HTTPConfig, error) {
@@ -25,6 +26,7 @@ func LoadHTTPConfig(path string) (*HTTPConfig, error) {
 		WriteTimeout:    10 * time.Second,
 		IdleTimeout:     60 * time.Second,
 		ShutdownTimeout: 5 * time.Second,
+		StaticDir:       "./web/static",
 	}
 
 	data, err := os.ReadFile(path)
@@ -39,6 +41,9 @@ func LoadHTTPConfig(path string) (*HTTPConfig, error) {
 	}
 	if envHost := os.Getenv("HTTP_HOST"); envHost != "" {
 		cfg.Host = envHost
+	}
+	if envStatic := os.Getenv("STATIC_DIR"); envStatic != "" {
+		cfg.StaticDir = envStatic
 	}
 
 	return cfg, nil
