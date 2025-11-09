@@ -6,24 +6,35 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/mark47B/reddit-clone/internal/configs"
+	"github.com/mark47B/reddit-clone/internal/domain/usecase"
+	inmemory "github.com/mark47B/reddit-clone/internal/infrastructure/storage/in_memory"
 	"github.com/mark47B/reddit-clone/internal/infrastructure/transport/rest/handler"
+	"github.com/mark47B/reddit-clone/internal/infrastructure/utils"
 )
 
-func NewRouter(cfg *configs.HTTPConfig) http.Handler {
-	r := chi.NewRouter()
+func NewRouter(cfgHTTP *configs.HTTPConfig, cfgAuth *configs.AuthConfig) http.Handler {
+	rMain := chi.NewRouter()
 
 	// ----- Middleware -----
-	r.Use(middleware.Logger)
+	rMain.Use(middleware.Logger)
 	// r.Use(middleware.Auth)
 
-	// ----- API -----
 	healthHandler := handler.NewHealthHandler()
-	r.Get("/health", healthHandler.HealthCheckHandler)
+	rMain.Get("/health", healthHandler.HealthCheckHandler)
+
+	// ----- API -----
+	rAPI := chi.NewRouter()
+	tokenRepo := utils.NewJWTManager(*cfgAuth)
+	userStore := inmemory.NewUserStore()
+	authSvc := usecase.NewAuthService(tokenRepo, userStore)
+	authHandler := handler.NewAuthHandler(authSvc)
+	rAPI.Post("/login", authHandler.RegisterHandler)
 
 	// ----- SPA -----
-	staticHandler := handler.NewStaticHandler(cfg.StaticDir)
-	r.HandleFunc("/", staticHandler.FileServerHTML)
-	r.Handle("/static/*", http.StripPrefix("/static/", staticHandler.StaticHTTPHandler))
+	staticHandler := handler.NewStaticHandler(cfgHTTP.StaticDir)
+	rMain.HandleFunc("/", staticHandler.FileServerHTML)
+	rMain.Handle("/static/*", http.StripPrefix("/static/", staticHandler.StaticHTTPHandler))
 
-	return r
+	rMain.Mount("/api", rAPI)
+	return rMain
 }

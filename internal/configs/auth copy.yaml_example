@@ -1,0 +1,4 @@
+jwt_secret_key: yamljwtsecret
+jwt_refresh_secret: yamrefreshljwtsecret
+jwt_access_ttl: 24h
+jwt_refresh_ttl: 720h

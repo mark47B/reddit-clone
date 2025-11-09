@@ -15,24 +15,29 @@ func StartRESTServer(ctx context.Context) error {
 	httpCtx, httpCancel := context.WithCancel(ctx)
 	defer httpCancel()
 
-	cfg, err := configs.LoadHTTPConfig("configs/http.yaml")
+	cfgHTTP, err := configs.LoadHTTPConfig("configs/http.yaml")
 	if err != nil {
 		return fmt.Errorf("using default HTTP config: %v", err)
 	}
 
-	router := NewRouter(cfg)
+	cfgAuth, err := configs.LoadAuthConfig("./internal/configs/auth.yaml")
+	if err != nil {
+		return fmt.Errorf("using default HTTP config: %v", err)
+	}
+
+	router := NewRouter(cfgHTTP, cfgAuth)
 
 	srv := &http.Server{
-		Addr:              cfg.Addr(),
+		Addr:              cfgHTTP.Addr(),
 		Handler:           router,
-		ReadTimeout:       cfg.ReadTimeout,
-		WriteTimeout:      cfg.WriteTimeout,
-		IdleTimeout:       cfg.IdleTimeout,
+		ReadTimeout:       cfgHTTP.ReadTimeout,
+		WriteTimeout:      cfgHTTP.WriteTimeout,
+		IdleTimeout:       cfgHTTP.IdleTimeout,
 		ReadHeaderTimeout: 5 * time.Second,
 		BaseContext:       func(l net.Listener) context.Context { return httpCtx },
 	}
 
-	lis, err := net.Listen("tcp", cfg.Addr())
+	lis, err := net.Listen("tcp", cfgHTTP.Addr())
 	if err != nil {
 		return fmt.Errorf("failed to listen: %v", err)
 	}
@@ -41,7 +46,7 @@ func StartRESTServer(ctx context.Context) error {
 	httpErrCh := make(chan error, 1)
 
 	go func() {
-		log.Printf("Server listening on %s", cfg.Addr())
+		log.Printf("Server listening on %s", cfgHTTP.Addr())
 		if err := srv.Serve(lis); err != nil && err != http.ErrServerClosed {
 			httpErrCh <- err
 		} else {
