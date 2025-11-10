@@ -2,31 +2,40 @@ package inmemory
 
 import (
 	"context"
-	"fmt"
 	"sync"
 
 	"github.com/mark47B/reddit-clone/internal/domain/entity"
+	"github.com/mark47B/reddit-clone/internal/domain/repository"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type UserStore struct {
-	Users map[entity.UserID]entity.User
+	Users map[string]entity.User
 	mu    sync.Mutex
 }
 
 func NewUserStore() *UserStore {
 	return &UserStore{
-		Users: make(map[entity.UserID]entity.User, 0),
+		Users: make(map[string]entity.User, 0),
 	}
 }
 
 func (cu *UserStore) Store(ctx context.Context, u *entity.User) error {
 	cu.mu.Lock()
 	defer cu.mu.Unlock()
-
-	if _, ok := cu.Users[u.ID]; ok {
-		return fmt.Errorf("user with id %s already exist", u.ID)
+	if _, ok := cu.Users[u.Username]; ok {
+		return repository.ErrUserAlreadyExist
 	}
-	cu.Users[u.ID] = *u
+	hashedPswd, err := bcrypt.GenerateFromPassword([]byte(u.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	cu.Users[u.Username] = entity.User{
+		ID:       u.ID,
+		Password: string(hashedPswd),
+		Username: u.Username,
+	}
 	return nil
 }
 
@@ -35,11 +44,27 @@ func (cu *UserStore) GetByID(ctx context.Context, userID entity.UserID) (*entity
 	cu.mu.Lock()
 	defer cu.mu.Unlock()
 	if len(cu.Users) == 0 {
-		return nil, nil
+		return nil, repository.ErrUserNotFound
 	}
-	u, ok := cu.Users[userID]
+	for _, currentUser := range cu.Users {
+		if currentUser.ID == userID {
+			return &currentUser, nil
+		}
+	}
+
+	return nil, repository.ErrUserNotFound
+}
+
+func (cu *UserStore) GetByUsername(ctx context.Context, username string) (*entity.User, error) {
+	cu.mu.Lock()
+	defer cu.mu.Unlock()
+
+	if len(cu.Users) == 0 {
+		return nil, repository.ErrUserNotFound
+	}
+	u, ok := cu.Users[username]
 	if !ok {
-		return nil, nil
+		return nil, repository.ErrUserNotFound
 	}
 	return &u, nil
 }

@@ -2,11 +2,13 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 
 	"github.com/mark47B/reddit-clone/internal/domain/entity"
 	"github.com/mark47B/reddit-clone/internal/domain/repository"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type AuthService struct {
@@ -18,19 +20,40 @@ func NewAuthService(tokenRepo repository.TokenRepository, userRepo repository.Us
 	return &AuthService{tr: tokenRepo, ur: userRepo}
 }
 
-func (s *AuthService) Login() {
+func (s *AuthService) Login(ctx context.Context, u *entity.User) (*entity.JWTToken, error) {
+	// get user
+	fmt.Println("1")
 
+	user, err := s.ur.GetByUsername(ctx, u.Username)
+	if err != nil {
+		if errors.Is(err, repository.ErrUserNotFound) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("error while getting user by id: %w", err)
+	}
+
+	// validate password
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(u.Password)); err != nil {
+		return nil, fmt.Errorf("error comparison hash and plain pswds: %w", err)
+	}
+	fmt.Println("3")
+	// generate JWT
+	var token entity.JWTToken
+	token.Token, err = s.tr.GenerateToken(ctx, user)
+	if err != nil {
+		return nil, fmt.Errorf("error generate token: %w", err)
+	}
+	return &token, nil
 }
 
 func (s *AuthService) Register(ctx context.Context, u *entity.User) (*entity.JWTToken, error) {
 	// check existance
-	existanceUser, err := s.ur.GetByID(ctx, u.ID)
-	if err != nil {
-		log.Println("error get user by ID")
-		return nil, fmt.Errorf("error get user by ID: %w", err)
+	existanceUser, err := s.ur.GetByUsername(ctx, u.Username)
+	if err != nil && !errors.Is(err, repository.ErrUserNotFound) {
+		return nil, fmt.Errorf("error get user by username: %w", err)
 	}
 	if existanceUser != nil {
-		return nil, fmt.Errorf("user with username %s exist", u.Username)
+		return nil, repository.ErrUserAlreadyExist
 	}
 
 	// save user
