@@ -28,7 +28,8 @@ func NewRouter(cfgHTTP *configs.HTTPConfig, cfgAuth *configs.AuthConfig) http.Ha
 	userStore := inmemory.NewUserStore()
 	authSvc := usecase.NewAuthService(tokenRepo, userStore)
 	authHandler := handler.NewAuthHandler(authSvc)
-	rAPI.Post("/login", authHandler.RegisterHandler)
+	rAPI.Post("/register", authHandler.RegisterHandler)
+	rAPI.Post("/login", authHandler.LoginHandler)
 
 	// ----- SPA -----
 	staticHandler := handler.NewStaticHandler(cfgHTTP.StaticDir)

@@ -2,7 +2,6 @@ package entity
 
 import (
 	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type UserID = string
@@ -13,14 +12,10 @@ type User struct {
 	Username string `json:"username"`
 }
 
-func NewUser(pswd string, username string) *User {
-	hashedPswd, _ := bcrypt.GenerateFromPassword([]byte(pswd), bcrypt.DefaultCost)
-	// if err != nil {
-	// 	return nil
-	// }
+func NewUser(pswd string, username string) (*User, error) {
 	return &User{
 		ID:       uuid.NewString(),
-		Password: string(hashedPswd),
+		Password: pswd,
 		Username: username,
-	}
+	}, nil
 }
