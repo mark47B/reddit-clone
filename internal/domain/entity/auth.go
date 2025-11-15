@@ -6,3 +6,8 @@ type JWTToken struct {
 
 type RefreshToken struct {
 }
+
+type UserClaims struct {
+	ID       UserID
+	Username string
+}

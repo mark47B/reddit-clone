@@ -1,6 +1,35 @@
 package usecase
 
+import (
+	"context"
+	"fmt"
+
+	"github.com/mark47B/reddit-clone/internal/domain/entity"
+	"github.com/mark47B/reddit-clone/internal/domain/repository"
+)
+
 // Create post
 // Delet
 
-type PostService struct{}
+type PostService struct {
+	postRepo repository.PostRepository
+}
+
+func NewPostService(pr repository.PostRepository) PostService {
+	return PostService{
+		postRepo: pr,
+	}
+}
+
+func (s *PostService) CreatePost(ctx context.Context, p entity.Post) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+	err := s.postRepo.Save(ctx, p)
+	if err != nil {
+		return fmt.Errorf("store err: %w", err)
+	}
+	return nil
+}
