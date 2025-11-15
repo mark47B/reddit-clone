@@ -1,6 +1,8 @@
 package entity
 
-import "time"
+import (
+	"time"
+)
 
 type Category = string
 
@@ -27,18 +29,26 @@ type PostComment struct {
 }
 
 type PostType = string
+type PostID = string
 
 type Post struct {
-	ID               string      `json:"id"`
-	Title            string      `json:"title"`
-	URL              string      `json:"url"`
-	Author           PostAuthor  `json:"author"`
-	Category         Category    `json:"category"`
-	Votes            []PostVote  `json:"votes"`
-	Comments         PostComment `json:"comments"`
-	Created          time.Time   `json:"created"`
-	Views            int         `json:"views"`
-	Type             PostType    `json:"type"`
-	Text             string      `json:"text"`
-	UpvotePercentage int         `json:"upvotePercentage"`
+	ID               PostID        `json:"id"`
+	Title            string        `json:"title"`
+	URL              string        `json:"url,omitempty"`
+	Author           PostAuthor    `json:"author"`
+	Category         Category      `json:"category"`
+	Votes            []PostVote    `json:"votes"`
+	Comments         []PostComment `json:"comments"`
+	Created          time.Time     `json:"created"`
+	Views            int           `json:"views"`
+	Type             PostType      `json:"type"`
+	Text             string        `json:"text"`
+	UpvotePercentage int           `json:"upvotePercentage"`
 }
+
+// func NewPost() Post {
+// 	return Post{
+// 		ID: uuid.NewString(),
+// 		Title: ,
+// 	}
+// }
