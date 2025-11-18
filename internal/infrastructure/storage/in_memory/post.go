@@ -10,41 +10,78 @@ import (
 
 type PostStore struct {
 	mu    sync.RWMutex
-	posts map[entity.PostID]entity.Post
+	posts map[string]entity.Post
 }
 
 func NewPostStore() repository.PostRepository {
 	return &PostStore{
-		posts: make(map[entity.PostID]entity.Post),
+		posts: make(map[string]entity.Post),
 	}
-}
-
-func (s *PostStore) List(ctx context.Context) ([]entity.Post, error) {
-	newPosts := []entity.Post{}
-	s.mu.RLock()
-	defer s.mu.RLocker().Unlock()
-
-	for _, p := range s.posts {
-		newPosts = append(newPosts, p)
-	}
-	return newPosts, nil
-}
-
-func (s *PostStore) GetByID(ctx context.Context, postID entity.PostID) (entity.Post, error) {
-	s.mu.RLock()
-	defer s.mu.RLocker().Unlock()
-	return entity.Post{}, nil
-}
-
-func (s *PostStore) GetByUserID(ctx context.Context, userID entity.UserID) ([]entity.Post, error) {
-	s.mu.RLock()
-	defer s.mu.RLocker().Unlock()
-	return []entity.Post{}, nil
 }
 
 func (s *PostStore) Save(ctx context.Context, post entity.Post) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.posts[post.ID] = post
+	return nil
+}
+
+func (s *PostStore) FindAll(ctx context.Context) ([]entity.Post, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	posts := make([]entity.Post, 0, len(s.posts))
+	for _, post := range s.posts {
+		posts = append(posts, post)
+	}
+	return posts, nil
+}
+
+func (s *PostStore) FindByID(ctx context.Context, id entity.PostID) (entity.Post, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	post, exists := s.posts[id]
+	if !exists {
+		return entity.Post{}, repository.ErrPostNotFound
+	}
+	return post, nil
+}
+
+func (s *PostStore) FindByCategory(ctx context.Context, category string) ([]entity.Post, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var posts []entity.Post
+	for _, post := range s.posts {
+		if string(post.Category) == category {
+			posts = append(posts, post)
+		}
+	}
+	return posts, nil
+}
+
+func (s *PostStore) FindByUser(ctx context.Context, userID entity.UserID) ([]entity.Post, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var posts []entity.Post
+	for _, post := range s.posts {
+		if post.Author.ID == userID {
+			posts = append(posts, post)
+		}
+	}
+	return posts, nil
+}
+
+func (s *PostStore) Delete(ctx context.Context, id entity.PostID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, exists := s.posts[id]; !exists {
+		return repository.ErrPostNotFound
+	}
+
+	delete(s.posts, id)
 	return nil
 }

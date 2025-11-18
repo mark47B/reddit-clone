@@ -8,9 +8,6 @@ import (
 	"github.com/mark47B/reddit-clone/internal/domain/repository"
 )
 
-// Create post
-// Delet
-
 type PostService struct {
 	postRepo repository.PostRepository
 }
@@ -19,22 +16,6 @@ func NewPostService(pr repository.PostRepository) PostService {
 	return PostService{
 		postRepo: pr,
 	}
-}
-
-func (s *PostService) List(ctx context.Context) ([]entity.Post, error) {
-	posts, err := s.postRepo.List(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("error post repo - list: %w", err)
-	}
-	return posts, nil
-}
-
-func (s *PostService) GetByCategory(ctx context.Context, category entity.Category) ([]entity.Post, error) {
-
-}
-
-func (s *PostService) GetByUUID(ctx context.Context, category entity.Category) ([]entity.Post, error) {
-
 }
 
 func (s *PostService) CreatePost(ctx context.Context, p entity.Post) error {
@@ -47,5 +28,147 @@ func (s *PostService) CreatePost(ctx context.Context, p entity.Post) error {
 	if err != nil {
 		return fmt.Errorf("store err: %w", err)
 	}
+	return nil
+}
+
+func (s *PostService) List(ctx context.Context) ([]entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
+	posts, err := s.postRepo.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("find all posts err: %w", err)
+	}
+	return posts, nil
+}
+
+func (s *PostService) GetByID(ctx context.Context, id string) (entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return entity.Post{}, ctx.Err()
+	default:
+	}
+
+	post, err := s.postRepo.FindByID(ctx, id)
+	if err != nil {
+		return entity.Post{}, fmt.Errorf("find post by id err: %w", err)
+	}
+	return post, nil
+}
+
+func (s *PostService) GetByCategory(ctx context.Context, category string) ([]entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
+	posts, err := s.postRepo.FindByCategory(ctx, category)
+	if err != nil {
+		return nil, fmt.Errorf("find posts by category err: %w", err)
+	}
+	return posts, nil
+}
+
+func (s *PostService) GetByUser(ctx context.Context, userID string) ([]entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
+	posts, err := s.postRepo.FindByUser(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("find posts by user err: %w", err)
+	}
+	return posts, nil
+}
+
+func (s *PostService) DeletePost(ctx context.Context, id string) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+
+	err := s.postRepo.Delete(ctx, id)
+	if err != nil {
+		return fmt.Errorf("delete post err: %w", err)
+	}
+	return nil
+}
+
+func (s *PostService) Upvote(ctx context.Context, postID, userID string) error {
+	return s.updateVote(ctx, postID, userID, entity.VoteUp)
+}
+
+func (s *PostService) Downvote(ctx context.Context, postID, userID string) error {
+	return s.updateVote(ctx, postID, userID, entity.VoteDown)
+}
+
+func (s *PostService) Unvote(ctx context.Context, postID, userID string) error {
+	return s.updateVote(ctx, postID, userID, entity.VoteNone)
+}
+
+func (s *PostService) updateVote(ctx context.Context, postID, userID string, voteType entity.VoteType) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+
+	post, err := s.postRepo.FindByID(ctx, postID)
+	if err != nil {
+		return fmt.Errorf("find post for voting err: %w", err)
+	}
+
+	// Remove existing vote from this user
+	newVotes := make([]entity.PostVote, 0, len(post.Votes))
+	for _, vote := range post.Votes {
+		if vote.UserID != userID {
+			newVotes = append(newVotes, vote)
+		}
+	}
+
+	// Add new vote if not unvote
+	if voteType != entity.VoteNone {
+		newVotes = append(newVotes, entity.PostVote{
+			UserID: userID,
+			Vote:   voteType,
+		})
+	}
+
+	post.Votes = newVotes
+
+	err = s.postRepo.Save(ctx, post)
+	if err != nil {
+		return fmt.Errorf("save post after vote err: %w", err)
+	}
+
+	return nil
+}
+
+func (s *PostService) IncrementViews(ctx context.Context, postID string) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+
+	post, err := s.postRepo.FindByID(ctx, postID)
+	if err != nil {
+		return fmt.Errorf("find post for increment views err: %w", err)
+	}
+
+	post.Views++
+
+	err = s.postRepo.Save(ctx, post)
+	if err != nil {
+		return fmt.Errorf("save post after increment views err: %w", err)
+	}
+
 	return nil
 }

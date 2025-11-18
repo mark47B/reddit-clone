@@ -4,6 +4,14 @@ import (
 	"time"
 )
 
+type VoteType = int
+
+const (
+	VoteUp   VoteType = 1
+	VoteDown VoteType = -1
+	VoteNone VoteType = 0
+)
+
 type Category = string
 
 type PostAuthor struct {
