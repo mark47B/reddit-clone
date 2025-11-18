@@ -28,7 +28,9 @@ func NewRouter(cfgHTTP *configs.HTTPConfig, cfgAuth *configs.AuthConfig) http.Ha
 	tokenRepo := utils.NewJWTManager(*cfgAuth)
 	authSvc := usecase.NewAuthService(tokenRepo, userStore)
 	authHandler := handler.NewAuthHandler(authSvc)
-
+	postRepo := inmemory.NewPostStore()
+	postSvc := usecase.NewPostService(postRepo)
+	postHandler := handler.NewPostHandler(postSvc)
 	// ----- Auth -----
 
 	rAPI := chi.NewRouter()
@@ -36,18 +38,23 @@ func NewRouter(cfgHTTP *configs.HTTPConfig, cfgAuth *configs.AuthConfig) http.Ha
 	rAPI.Group(func(r chi.Router) {
 		r.Post("/register", authHandler.RegisterHandler)
 		r.Post("/login", authHandler.LoginHandler)
-
+		r.Get("/posts/", postHandler.GetAll)
+		r.Get("/posts/{categoryName}", postHandler.GetByCategory)
+		r.Get("/post/{postId}", postHandler.GetByID)
+		r.Get("/user/{userLogin}", userHandler.GetUserPosts)
 	})
 
 	// ----- Post API -----
 
-	postRepo := inmemory.NewPostStore()
-	postSvc := usecase.NewPostService(postRepo)
-	postHandler := handler.NewPostHandler(postSvc)
 	rAPI.Group(func(r chi.Router) {
 		r.Use(middlewares.AuthMiddleware(tokenRepo))
 		r.Post("/posts", postHandler.Create)
-
+		r.Post("/post/{postId}", commentHandler.Create)
+		r.Delete("/post/{postId}/{commentId}", commentHandler.Delete)
+		r.Get("/post/{postId}/upvote", postHandler.Upvote)
+		r.Get("/post/{postId}/downvote", postHandler.Downvote)
+		r.Get("/post/{postId}/unvote", postHandler.Unvote)
+		r.Delete("/post/{postId}", postHandler.Delete)
 	})
 
 	// ----- SPA -----

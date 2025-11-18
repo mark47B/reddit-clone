@@ -35,8 +35,8 @@ func postCreateRequestToDomain(uc entity.UserClaims, r *http.Request) (*entity.P
 		Username: uc.Username,
 	}
 	// Category         Category    `json:"category"`
-	// Votes            []PostVote  `json:"votes"`
-	// Comments         PostComment `json:"comments"`
+	post.Votes = []entity.PostVote{}
+	post.Comments = []entity.PostComment{}
 	post.Created = time.Now()
 	post.Views = 0
 	// Type             PostType    `json:"type"`
@@ -66,4 +66,46 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("ContentType", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	w.Write([]byte(`{"message": "post created"}`))
+}
+
+func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	posts, err := h.ps.List(ctx)
+	if err != nil {
+		http.Error(w, `{"message": "server error"}`, http.StatusInternalServerError)
+		return
+	}
+	dto := []ListPostsResponce{}
+	for _, p := range posts {
+		dto = append(dto, domainToPostsResponce(p))
+	}
+
+	if err := json.NewEncoder(w).Encode(dto); err != nil {
+		http.Error(w, `{"message": "server error"}`, http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("ContentType", "application/json")
+	w.WriteHeader(http.StatusOK)
+}
+
+func (h *PostHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	posts, err := h.ps.List(ctx)
+	if err != nil {
+		http.Error(w, `{"message": "server error"}`, http.StatusInternalServerError)
+		return
+	}
+	dto := []ListPostsResponce{}
+	for _, p := range posts {
+		dto = append(dto, domainToPostsResponce(p))
+	}
+
+	if err := json.NewEncoder(w).Encode(dto); err != nil {
+		http.Error(w, `{"message": "server error"}`, http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("ContentType", "application/json")
+	w.WriteHeader(http.StatusOK)
 }

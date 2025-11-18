@@ -46,6 +46,30 @@ type Post struct {
 	UpvotePercentage int           `json:"upvotePercentage"`
 }
 
+func (p *Post) SumVotes() int {
+	sum := 0
+	if len(p.Votes) > 0 {
+		for _, v := range p.Votes {
+			sum += v.Vote
+		}
+	}
+	return sum
+}
+
+func (p *Post) CalcUpvotePercentage() int {
+	totalVotes := len(p.Votes)
+	if totalVotes == 0 {
+		return totalVotes
+	}
+	upVotes := 0
+	for _, v := range p.Votes {
+		if v.Vote > 0 {
+			upVotes += v.Vote
+		}
+	}
+	return upVotes / totalVotes
+}
+
 // func NewPost() Post {
 // 	return Post{
 // 		ID: uuid.NewString(),
