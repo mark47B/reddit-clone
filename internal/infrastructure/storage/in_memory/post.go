@@ -19,6 +19,17 @@ func NewPostStore() repository.PostRepository {
 	}
 }
 
+func (s *PostStore) List(ctx context.Context) ([]entity.Post, error) {
+	newPosts := []entity.Post{}
+	s.mu.RLock()
+	defer s.mu.RLocker().Unlock()
+
+	for _, p := range s.posts {
+		newPosts = append(newPosts, p)
+	}
+	return newPosts, nil
+}
+
 func (s *PostStore) GetByID(ctx context.Context, postID entity.PostID) (entity.Post, error) {
 	s.mu.RLock()
 	defer s.mu.RLocker().Unlock()
