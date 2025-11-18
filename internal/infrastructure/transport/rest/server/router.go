@@ -30,7 +30,10 @@ func NewRouter(cfgHTTP *configs.HTTPConfig, cfgAuth *configs.AuthConfig) http.Ha
 	authHandler := handler.NewAuthHandler(authSvc)
 	postRepo := inmemory.NewPostStore()
 	postSvc := usecase.NewPostService(postRepo)
-	postHandler := handler.NewPostHandler(postSvc)
+	postHandler := handler.NewPostHandler(&postSvc)
+
+	commentHandler := handler.NewCommentHandler(&postSvc)
+
 	// ----- Auth -----
 
 	rAPI := chi.NewRouter()
@@ -41,7 +44,7 @@ func NewRouter(cfgHTTP *configs.HTTPConfig, cfgAuth *configs.AuthConfig) http.Ha
 		r.Get("/posts/", postHandler.GetAll)
 		r.Get("/posts/{categoryName}", postHandler.GetByCategory)
 		r.Get("/post/{postId}", postHandler.GetByID)
-		r.Get("/user/{userLogin}", userHandler.GetUserPosts)
+		r.Get("/user/{userLogin}", postHandler.GetByUser)
 	})
 
 	// ----- Post API -----

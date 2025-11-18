@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/mark47B/reddit-clone/internal/domain/entity"
@@ -38,7 +39,7 @@ func (s *PostService) List(ctx context.Context) ([]entity.Post, error) {
 	default:
 	}
 
-	posts, err := s.postRepo.List(ctx)
+	posts, err := s.postRepo.FindAll(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("find all posts err: %w", err)
 	}
@@ -80,7 +81,7 @@ func (s *PostService) GetByUser(ctx context.Context, userID string) ([]entity.Po
 	default:
 	}
 
-	posts, err := s.postRepo.FindByUser(ctx, userID)
+	posts, err := s.postRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("find posts by user err: %w", err)
 	}
@@ -110,7 +111,7 @@ func (s *PostService) Downvote(ctx context.Context, postID, userID string) error
 }
 
 func (s *PostService) Unvote(ctx context.Context, postID, userID string) error {
-	return s.updateVote(ctx, postID, userID, entity.VoteNone)
+	return s.updateVote(ctx, postID, userID, entity.VoteUn)
 }
 
 func (s *PostService) updateVote(ctx context.Context, postID, userID string, voteType entity.VoteType) error {
@@ -134,10 +135,10 @@ func (s *PostService) updateVote(ctx context.Context, postID, userID string, vot
 	}
 
 	// Add new vote if not unvote
-	if voteType != entity.VoteNone {
+	if voteType != entity.VoteUn {
 		newVotes = append(newVotes, entity.PostVote{
 			UserID: userID,
-			Vote:   voteType,
+			Vote:   voteType.GetInt(),
 		})
 	}
 
@@ -171,4 +172,89 @@ func (s *PostService) IncrementViews(ctx context.Context, postID string) error {
 	}
 
 	return nil
+}
+
+// ----- comments -----
+
+func (s *PostService) CreateComment(ctx context.Context, postID string, comment entity.PostComment) (*entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
+	// Проверяем существование поста
+	post, err := s.postRepo.FindByID(ctx, postID)
+	if err != nil {
+		if errors.Is(err, repository.ErrPostNotFound) {
+			return nil, repository.ErrPostNotFound
+		}
+		return nil, fmt.Errorf("error find post in repo: %w", err)
+	}
+
+	post.AddComment(comment)
+
+	// Сохраняем обновленный пост в репозитории
+	err = s.postRepo.Save(ctx, post)
+	if err != nil {
+		return nil, fmt.Errorf("error save to repo: %w", err)
+	}
+
+	return &post, nil
+}
+
+func (s *PostService) DeleteComment(ctx context.Context, postID, commentID, userID string) (*entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
+	// Проверяем существование поста
+	post, err := s.postRepo.FindByID(ctx, postID)
+	if err != nil {
+		if errors.Is(err, repository.ErrPostNotFound) {
+			return nil, repository.ErrPostNotFound
+		}
+		return nil, fmt.Errorf("error find post in repo: %w", err)
+	}
+
+	// Получаем комментарий для проверки авторства
+	comment, err := post.GetCommentByID(commentID)
+	if err != nil {
+		return nil, entity.ErrCommentNotFound
+	}
+
+	// Проверяем права доступа (только автор комментария может удалить)
+	if comment.Author.ID != userID {
+		return nil, entity.ErrForbidden
+	}
+
+	// Удаляем комментарий через потокобезопасный метод
+	err = post.DeleteComment(commentID)
+	if err != nil {
+		return nil, fmt.Errorf("error deleting comment: %w", err)
+	}
+
+	// Сохраняем обновленный пост в репозитории
+	err = s.postRepo.Save(ctx, post)
+	if err != nil {
+		return nil, fmt.Errorf("error save to repo: %w", err)
+	}
+
+	return &post, nil
+}
+
+func (s *PostService) GetByUsername(ctx context.Context, username string) ([]entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
+	posts, err := s.postRepo.FindByUsername(ctx, username)
+	if err != nil {
+		return nil, fmt.Errorf("find posts by username err: %w", err)
+	}
+	return posts, nil
 }

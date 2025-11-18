@@ -6,34 +6,26 @@ import (
 	"github.com/mark47B/reddit-clone/internal/domain/entity"
 )
 
-type ListPostsResponce struct {
+type PostDetailResponse struct {
 	ID               string               `json:"id"`
 	Title            string               `json:"title"`
-	Content          string               `json:"content"`
+	URL              string               `json:"url,omitempty"`
 	Author           entity.PostAuthor    `json:"author"`
-	Category         string               `json:"category"`
-	Votes            int                  `json:"votes"`
-	UpvotePercentage int                  `json:"upvotePercentage"`
-	CommentsCount    int                  `json:"comments_count"`
-	Comments         []entity.PostComment `json:"comments"`
-	CreatedAt        time.Time            `json:"created_at"`
+	Category         entity.Category      `json:"category"`
+	Created          time.Time            `json:"created"`
 	Views            int                  `json:"views"`
-	Type             string               `json:"type"`
+	Type             entity.PostType      `json:"type"`
+	Text             string               `json:"text"`
+	Score            int                  `json:"score"`
+	UpvotePercentage int                  `json:"upvotePercentage"`
+	Votes            []entity.PostVote    `json:"votes"`
+	Comments         []entity.PostComment `json:"comments"`
 }
 
-func domainToPostsResponce(p entity.Post) ListPostsResponce {
-	return ListPostsResponce{
-		ID:               p.ID,
-		Title:            p.Title,
-		Content:          p.Text,
-		Author:           p.Author,
-		Category:         p.Category,
-		Votes:            p.SumVotes(),
-		UpvotePercentage: p.CalcUpvotePercentage(),
-		CommentsCount:    len(p.Comments),
-		Comments:         p.Comments,
-		CreatedAt:        p.Created,
-		Views:            p.Views,
-		Type:             p.Type,
-	}
+type CreatePostRequest struct {
+	Title    string          `json:"title"`
+	URL      string          `json:"url,omitempty"`
+	Category entity.Category `json:"category"`
+	Type     entity.PostType `json:"type"`
+	Text     string          `json:"text,omitempty"`
 }

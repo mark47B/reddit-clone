@@ -1,10 +1,14 @@
 package entity
 
 import (
+	"errors"
+
 	"github.com/google/uuid"
 )
 
 type UserID = string
+
+var ErrForbidden = errors.New("forbidden")
 
 type User struct {
 	ID       UserID `json:"user_id"`

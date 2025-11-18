@@ -20,24 +20,46 @@ func NewPostStore() repository.PostRepository {
 }
 
 func (s *PostStore) Save(ctx context.Context, post entity.Post) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	post.CalcUpvotePercentage()
+
 	s.posts[post.ID] = post
 	return nil
 }
 
 func (s *PostStore) FindAll(ctx context.Context) ([]entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	posts := make([]entity.Post, 0, len(s.posts))
 	for _, post := range s.posts {
-		posts = append(posts, post)
+		postCopy := s.createPostCopy(post)
+		posts = append(posts, postCopy)
 	}
 	return posts, nil
 }
 
-func (s *PostStore) FindByID(ctx context.Context, id entity.PostID) (entity.Post, error) {
+func (s *PostStore) FindByID(ctx context.Context, id string) (entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return entity.Post{}, ctx.Err()
+	default:
+	}
+
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -45,36 +67,58 @@ func (s *PostStore) FindByID(ctx context.Context, id entity.PostID) (entity.Post
 	if !exists {
 		return entity.Post{}, repository.ErrPostNotFound
 	}
-	return post, nil
+
+	return s.createPostCopy(post), nil
 }
 
 func (s *PostStore) FindByCategory(ctx context.Context, category string) ([]entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	var posts []entity.Post
 	for _, post := range s.posts {
 		if string(post.Category) == category {
-			posts = append(posts, post)
+			postCopy := s.createPostCopy(post)
+			posts = append(posts, postCopy)
 		}
 	}
 	return posts, nil
 }
 
-func (s *PostStore) FindByUser(ctx context.Context, userID entity.UserID) ([]entity.Post, error) {
+func (s *PostStore) FindByUserID(ctx context.Context, userID string) ([]entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	var posts []entity.Post
 	for _, post := range s.posts {
 		if post.Author.ID == userID {
-			posts = append(posts, post)
+			// Создаем копию поста для безопасного возврата
+			postCopy := s.createPostCopy(post)
+			posts = append(posts, postCopy)
 		}
 	}
 	return posts, nil
 }
 
-func (s *PostStore) Delete(ctx context.Context, id entity.PostID) error {
+func (s *PostStore) Delete(ctx context.Context, id string) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -84,4 +128,59 @@ func (s *PostStore) Delete(ctx context.Context, id entity.PostID) error {
 
 	delete(s.posts, id)
 	return nil
+}
+
+// createPostCopy создает глубокую копию поста для безопасного возврата из хранилища
+func (s *PostStore) createPostCopy(post entity.Post) entity.Post {
+	// Копируем базовые поля
+	postCopy := entity.Post{
+		ID:               post.ID,
+		Title:            post.Title,
+		URL:              post.URL,
+		Author:           post.Author, // PostAuthor содержит только примитивы
+		Category:         post.Category,
+		Created:          post.Created,
+		Views:            post.GetViews(), // Используем геттер для потокобезопасности
+		Type:             post.Type,
+		Text:             post.GetText(), // Используем геттер для потокобезопасности
+		UpvotePercentage: post.CalcUpvotePercentage(),
+	}
+
+	// Копируем голоса через геттер
+	votes := post.GetVotes()
+	postCopy.Votes = make([]entity.PostVote, len(votes))
+	copy(postCopy.Votes, votes)
+
+	// Копируем комментарии через геттер
+	comments := post.GetComments()
+	postCopy.Comments = make([]entity.PostComment, len(comments))
+	copy(postCopy.Comments, comments)
+
+	return postCopy
+}
+
+func (s *PostStore) FindByUsername(ctx context.Context, username string) ([]entity.Post, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var posts []entity.Post
+	for _, post := range s.posts {
+		if post.Author.Username == username {
+			// Создаем копию поста для безопасного возврата
+			postCopy := s.createPostCopy(post)
+			posts = append(posts, postCopy)
+		}
+	}
+
+	if len(posts) == 0 {
+		return nil, repository.ErrPostNotFound
+	}
+
+	return posts, nil
 }
